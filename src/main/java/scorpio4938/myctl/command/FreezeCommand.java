@@ -1,6 +1,7 @@
 package scorpio4938.myctl.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -18,9 +19,22 @@ public class FreezeCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register(CommandManager.literal("freeze")
                 .then(CommandManager.literal("time")
+                        // No arguments: freeze to current time
                         .executes(FreezeCommand::freezeCurrentTime)
-                        .then(CommandManager.argument("time", StringArgumentType.string())
-                                .executes(FreezeCommand::freezeSpecificTime)
+                        // Literal suggestions for common times
+                        .then(CommandManager.literal("day")
+                                .executes(ctx -> freezeToTime(ctx, 1000, "day")))
+                        .then(CommandManager.literal("noon")
+                                .executes(ctx -> freezeToTime(ctx, 6000, "noon")))
+                        .then(CommandManager.literal("sunset")
+                                .executes(ctx -> freezeToTime(ctx, 12000, "sunset")))
+                        .then(CommandManager.literal("night")
+                                .executes(ctx -> freezeToTime(ctx, 14000, "night")))
+                        .then(CommandManager.literal("midnight")
+                                .executes(ctx -> freezeToTime(ctx, 18000, "midnight")))
+                        // Numeric time parameter (still available)
+                        .then(CommandManager.argument("time", LongArgumentType.longArg())
+                                .executes(FreezeCommand::freezeNumericTime)
                         )
                 )
                 .then(CommandManager.literal("weather")
@@ -40,36 +54,25 @@ public class FreezeCommand {
         return 1;
     }
 
-    private static int freezeSpecificTime(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+    private static int freezeToTime(CommandContext<ServerCommandSource> context, long time, String timeName) {
         ServerCommandSource source = context.getSource();
-        String timeInput = context.getArgument("time", String.class).toLowerCase();
         ServerWorld world = source.getWorld();
 
-        long time;
-        switch (timeInput) {
-            case "day":
-                time = 1000;
-                break;
-            case "noon":
-                time = 6000;
-                break;
-            case "night":
-                time = 14000;
-                break;
-            case "midnight":
-                time = 18000;
-                break;
-            default:
-                try {
-                    time = Long.parseLong(timeInput) % 24000;
-                } catch (NumberFormatException e) {
-                    source.sendError(Text.literal("Invalid time. Use: day, noon, night, midnight, or a number"));
-                    return 0;
-                }
-        }
+        TimeManager.freezeTime(world, time);
+        source.sendFeedback(() -> Text.literal("Time frozen to: " + timeName + " (" + time + ")"), true);
+        return 1;
+    }
+
+    private static int freezeNumericTime(CommandContext<ServerCommandSource> context) {
+        ServerCommandSource source = context.getSource();
+        ServerWorld world = source.getWorld();
+
+        long time = LongArgumentType.getLong(context, "time") % 24000;
+        if (time < 0) time += 24000; // handle negative mod correctly
 
         TimeManager.freezeTime(world, time);
-        source.sendFeedback(() -> Text.literal("Time frozen to: " + timeInput + " (" + time + ")"), true);
+        long finalTime = time;
+        source.sendFeedback(() -> Text.literal("Time frozen to: " + finalTime), true);
         return 1;
     }
 
