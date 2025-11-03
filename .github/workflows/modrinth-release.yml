@@ -44,9 +44,7 @@ jobs:
           version: ${{ github.event.release.tag_name }}
           version-type: release
 
-          game-version: 1.20.1
+          game-versions: 1.20.1
           loaders: fabric
 
           changelog: ${{ github.event.release.body }}
-
-          auto-manage-published-version: true
