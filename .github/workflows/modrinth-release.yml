@@ -1,0 +1,52 @@
+name: Publish to Modrinth
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build mod
+        run: ./gradlew build --no-daemon
+
+      - name: Find built JAR
+        id: find-jar
+        run: |
+          JAR_FILE=$(find build/libs -type f -name "*.jar" ! -name "*-dev.jar" ! -name "*-sources.jar" | head -n 1)
+          if [ -z "$JAR_FILE" ]; then
+          echo "Error: No suitable JAR file found in build/libs"
+          exit 1
+          fi
+          echo "jar_path=$JAR_FILE" >> $GITHUB_OUTPUT
+
+      - name: Publish to Modrinth
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: pREJDeM8
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+
+          files: ${{ steps.find-jar.outputs.jar_path }}
+          name: Release ${{ github.event.release.tag_name }}
+          version: ${{ github.event.release.tag_name }}
+          version-type: release
+
+          game-version: 1.20.1
+          loaders: fabric
+
+          changelog: ${{ github.event.release.body }}
+
+          auto-manage-published-version: true
