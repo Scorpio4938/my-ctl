@@ -8,8 +8,8 @@
 		"Scorpio4938"
 	],
 	"contact": {
-		"homepage": "",
-		"sources": ""
+		"homepage": "https://github.com/Scorpio4938/my-ctl",
+		"sources": "https://github.com/Scorpio4938/my-ctl"
 	},
 	"license": "MIT",
 	"icon": "assets/my-ctl/icon.png",
